@@ -18,6 +18,9 @@ pip = "*"
 
 [tasks]
 start = "uvicorn fileglancer.server:app --host 127.0.0.1 --workers 10 --port 8989 --no-access-log"
+# Site-specific worker env vars go here as repeated --env-passthrough flags
+# (formerly apps.worker_env_passthrough).
+supervisor = "fileglancer-supervisor --socket /run/fileglancer/supervisor.sock --socket-group fileglancer"
 
 [pypi-dependencies]
 fileglancer = "==4.3.1"

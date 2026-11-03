@@ -29,7 +29,7 @@ umask 002
 
 ### Fileglancer Installation
 
-In production the servers need to run as root in order to allow for setuid priviledge.
+Production uses privilege separation: the web application runs as an unprivileged `fileglancer` service account, and a small root `fileglancer-supervisor` process is the only privileged component — it spawns the per-user (setuid) workers and hands the web app a socket per request.
 
 1. Download and install Pixi into `/usr/local/bin`
 
@@ -46,7 +46,17 @@ mkdir -p /opt/deploy/fileglancer-hub
 mkdir -p /opt/data/fileglancer # optional, if you want to use a sqlite database
 ```
 
-3. Clone the repository into `/opt/deploy/fileglancer-hub`
+3. Create the `fileglancer` service account that the web application runs as:
+
+```bash
+sudo groupadd --system fileglancer
+sudo useradd --system --gid fileglancer --home-dir /opt/data/fileglancer --shell /sbin/nologin fileglancer
+sudo chown -R fileglancer:fileglancer /opt/data/fileglancer
+```
+
+**Important:** the `fileglancer` account must NOT be a member of the group that owns `/opt/deploy` (the deploy group). The supervisor executes the deployed code as other users, so that code must not be writable by the web-app account; the supervisor warns at startup if this invariant is violated.
+
+4. Clone the repository into `/opt/deploy/fileglancer-hub`
 
 ```bash
 cd /opt/deploy/
@@ -54,7 +64,7 @@ git clone git@github.com:JaneliaSciComp/fileglancer-hub.git
 cd fileglancer-hub
 ```
 
-4. Create a file at `/opt/deploy/fileglancer-hub/.env` with the following content (modify the `FGC_EXTERNAL_PROXY_URL` to use the server hostname):
+5. Create a file at `/opt/deploy/fileglancer-hub/.env` with the following content (modify the `FGC_EXTERNAL_PROXY_URL` to use the server hostname):
 
 ```bash
 FGC_EXTERNAL_PROXY_URL=https://fileglancer-dev.int.janelia.org/files
@@ -76,23 +86,36 @@ FGC_OAUTH_CLIENT_ID=<client id from okta>
 FGC_OAUTH_CLIENT_SECRET=<client secret from okta>
 FGC_OAUTH_DOMAIN=<okta domain, e.g. hhmi.okta.com>
 FGC_OAUTH_CALLBACK_DOMAIN=<the domain of the hub, e.g. fileglancer.int.janelia.org>
+
+FGC_USE_ACCESS_FLAGS=true
+FGC_SUPERVISOR_MODE=external
+FGC_SUPERVISOR_SOCKET=/run/fileglancer/supervisor.sock
+```
+
+The file holds secrets but must stay readable by the service account:
+
+```bash
+sudo chown root:fileglancer /opt/deploy/fileglancer-hub/.env
+sudo chmod 0640 /opt/deploy/fileglancer-hub/.env
 ```
 
 6. Install the systemd service files
 
 ```bash
+sudo cp fileglancer-supervisor.service /etc/systemd/system/fileglancer-supervisor.service
 sudo cp fileglancer.service /etc/systemd/system/fileglancer.service
 ```
 
 7. Enable the services
 
 ```bash
-sudo systemctl enable fileglancer
+sudo systemctl enable fileglancer-supervisor fileglancer
 ```
 
-8. Start the service
+8. Start the services
 
 ```bash
+sudo systemctl start fileglancer-supervisor
 sudo systemctl start fileglancer
 ```
 
@@ -259,6 +282,7 @@ git pull
 Then restart the services:
 
 ```bash
+sudo systemctl restart fileglancer-supervisor
 sudo systemctl restart fileglancer
 sudo systemctl restart nginx
 ```
@@ -268,16 +292,33 @@ Make sure to check the logs and smoketest the service to ensure everything came 
 ### Hub status checks
 
 ```bash
+sudo systemctl status fileglancer-supervisor
 sudo systemctl status fileglancer
 sudo systemctl status nginx
+```
+
+To see the supervisor's worker pool (workers by user, leases, queue depth):
+
+```bash
+sudo pixi run --manifest-path /opt/deploy/fileglancer-hub/pixi.toml fileglancer-supervisor status
 ```
 
 ### Check the logs of the services
 
 ```bash
 sudo journalctl -o cat -fu fileglancer
+sudo journalctl -o cat -fu fileglancer-supervisor
 sudo journalctl -fu nginx
 ```
+
+### Rolling back to the pre-supervisor layout
+
+If the supervisor misbehaves, the previous (root web app) behavior is available for one release:
+
+1. Set `FGC_SUPERVISOR_MODE=legacy` in `.env` and remove `FGC_SUPERVISOR_SOCKET`.
+2. Remove `User=fileglancer`/`Group=fileglancer` and the `Requires`/`After=fileglancer-supervisor.service` lines from `/etc/systemd/system/fileglancer.service` (so it runs as root again), then `sudo systemctl daemon-reload`.
+3. Stop the supervisor: `sudo systemctl stop fileglancer-supervisor`.
+4. Restart the web app: `sudo systemctl restart fileglancer`.
 
 ### Maintenance Mode
 
