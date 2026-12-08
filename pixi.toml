@@ -20,7 +20,9 @@ pip = "*"
 start = "uvicorn fileglancer.server:app --host 127.0.0.1 --workers 10 --port 8989 --no-access-log"
 # Site-specific worker env vars go here as repeated --env-passthrough flags
 # (formerly apps.worker_env_passthrough).
-supervisor = "fileglancer-supervisor --socket /run/fileglancer/supervisor.sock --socket-group fileglancer"
+# --workers-per-user: with one worker, a long request (a git clone can take
+# 15 minutes) blocks all of that user's other requests.
+supervisor = "fileglancer-supervisor --socket /run/fileglancer/supervisor.sock --socket-group fileglancer --workers-per-user 4"
 
 [pypi-dependencies]
 # The zarrbridge extra serves image files (TIFF, MRC, CZI, ...) as virtual OME-Zarr.

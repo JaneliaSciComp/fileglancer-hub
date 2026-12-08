@@ -64,6 +64,12 @@ git clone git@github.com:JaneliaSciComp/fileglancer-hub.git
 cd fileglancer-hub
 ```
 
+Then install the Pixi environment as yourself (the deploy user). The services run `pixi run --as-is`, which never installs or updates the environment: the `fileglancer` account cannot write to this directory, and root must not leave root-owned files in it.
+
+```bash
+pixi install --frozen
+```
+
 5. Create a file at `/opt/deploy/fileglancer-hub/.env` with the following content (modify the `FGC_EXTERNAL_PROXY_URL` to use the server hostname):
 
 ```bash
@@ -106,6 +112,8 @@ sudo chmod 0640 /opt/deploy/fileglancer-hub/.env
 sudo cp fileglancer-supervisor.service /etc/systemd/system/fileglancer-supervisor.service
 sudo cp fileglancer.service /etc/systemd/system/fileglancer.service
 ```
+
+The supervisor unit sources `/misc/lsf/conf/profile.lsf` so that workers get the LSF environment and `bsub` on their `PATH`. Change that path in `ExecStart` if LSF is installed elsewhere.
 
 7. Enable the services
 
@@ -284,7 +292,16 @@ First, update to the version of Fileglancer you want to deploy:
 ```bash
 cd /opt/deploy/fileglancer-hub
 git pull
+pixi install --frozen
 ```
+
+If `pixi install` fails with a permission error, an older supervisor unit (one without `--as-is`) left root-owned files in the environment. Give them back to the deploy user once, then install again:
+
+```bash
+sudo chown -R "$USER": /opt/deploy/fileglancer-hub/.pixi
+```
+
+If the systemd unit files changed, copy them to `/etc/systemd/system/` again and run `sudo systemctl daemon-reload`.
 
 Then restart the services:
 
