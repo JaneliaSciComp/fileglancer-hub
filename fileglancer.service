@@ -1,15 +1,25 @@
 [Unit]
 Description=Fileglancer Service
-After=network.target
+After=network.target fileglancer-supervisor.service
+Requires=fileglancer-supervisor.service
 
 [Service]
 Type=simple
+User=fileglancer
+Group=fileglancer
 WorkingDirectory=/opt/deploy/fileglancer-hub
-ExecStart=/usr/local/bin/pixi run start
+# --as-is: the service account cannot write .pixi, so the environment must
+# already be installed (`pixi install --frozen` as the deploy user).
+ExecStart=/usr/local/bin/pixi run --as-is start
 Restart=on-failure
 RestartSec=5s
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=/opt/deploy/fileglancer-hub/.env
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/opt/data
 
 [Install]
 WantedBy=multi-user.target

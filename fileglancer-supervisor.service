@@ -1,0 +1,43 @@
+[Unit]
+Description=Fileglancer worker supervisor
+After=network.target remote-fs.target
+# A supervisor that cannot start (bad socket group, missing socket directory)
+# exits at once. Give up after 5 failed starts instead of restarting forever.
+# Each restart also restarts the web app, which takes about 16 seconds to
+# stop, so one cycle is about 18 seconds: the window must be well over the
+# 90 seconds that 6 starts take, or the limit never trips.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+# The group owns /run/fileglancer, so the web app's service account can reach
+# the sockets in it. Workers still switch to each user's own groups.
+Group=fileglancer
+WorkingDirectory=/opt/deploy/fileglancer-hub
+# Workers inherit the supervisor's environment, so the scheduler environment
+# (LSF_* variables and bsub on PATH) is loaded here. The web app's
+# env_source_script setting does not reach the workers. --as-is runs the
+# installed environment without changing it: install it with
+# `pixi install --frozen` as the deploy user (see README).
+ExecStart=/bin/bash -c '. /misc/lsf/conf/profile.lsf && exec /usr/local/bin/pixi run --as-is supervisor'
+Restart=on-failure
+RestartSec=2s
+RuntimeDirectory=fileglancer
+RuntimeDirectoryMode=0750
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# Root must not write __pycache__ into the deploy tree: root-owned files there
+# make the deploy user's `pixi install --frozen` fail.
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Hardening. NoNewPrivileges must stay off (setuid). Verify the capability
+# set against real workers (LSF submission, NFS homes with root squash) before
+# tightening further. Workers are children in the same mount namespace and
+# write to user homes and data shares, so ProtectSystem stops at "full" (/usr,
+# /boot and /etc read-only; "strict" would make everything read-only) and
+# ProtectHome and PrivateTmp are deliberately not set.
+ProtectSystem=full
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SETPCAP CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

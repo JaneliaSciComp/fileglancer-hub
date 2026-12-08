@@ -35,19 +35,20 @@ SSH to the Fileglancer development server and update the fileglancer-hub code:
 ```
 cd /opt/deploy/fileglancer-hub
 git pull
+pixi install --frozen
 ```
 
 Stop the services:
 
 ```
-sudo systemctl stop fileglancer
+sudo systemctl stop fileglancer fileglancer-supervisor
 ```
 
-Start `fileglancer` and check the logs to ensure it came up without errors:
+Start the services and check the logs to ensure they came up without errors:
 
 ```
-sudo systemctl start fileglancer
-sudo journalctl -u fileglancer -f
+sudo systemctl start fileglancer-supervisor fileglancer
+sudo journalctl -u fileglancer-supervisor -u fileglancer -f
 ```
 
 ## 4. Run integration tests against the dev deployment
