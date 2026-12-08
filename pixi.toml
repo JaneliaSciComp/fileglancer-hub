@@ -23,4 +23,5 @@ start = "uvicorn fileglancer.server:app --host 127.0.0.1 --workers 10 --port 898
 supervisor = "fileglancer-supervisor --socket /run/fileglancer/supervisor.sock --socket-group fileglancer"
 
 [pypi-dependencies]
-fileglancer = "==4.3.1"
+# The zarrbridge extra serves image files (TIFF, MRC, CZI, ...) as virtual OME-Zarr.
+fileglancer = { version = "==4.3.1", extras = ["zarrbridge"] }

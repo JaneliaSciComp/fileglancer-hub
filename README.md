@@ -120,6 +120,12 @@ sudo systemctl start fileglancer-supervisor
 sudo systemctl start fileglancer
 ```
 
+### Virtual OME-Zarr for image files
+
+Fileglancer serves image files (TIFF, MRC, CZI and others) as virtual OME-Zarr through [zarrbridge](https://github.com/JaneliaSciComp/zarrbridge), which `pixi.toml` installs with fileglancer's `zarrbridge` extra. Nothing else needs configuring: the supervisor starts one zarrbridge process per user, as that user, on a socket in `/run/fileglancer`, and stops it when it has been idle. Each one is listed by `fileglancer-supervisor status`.
+
+zarrbridge builds a multiscale pyramid the first time a file is opened, and caches it in a `.zarrbridge` directory beside the file when the user can write there, otherwise under the user's `~/.cache/zarrbridge`.
+
 ### NGINX Reverse Proxy Installation
 
 1. Install nginx
