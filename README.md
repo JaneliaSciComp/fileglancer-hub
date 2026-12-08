@@ -88,6 +88,7 @@ FGC_OAUTH_DOMAIN=<okta domain, e.g. hhmi.okta.com>
 FGC_OAUTH_CALLBACK_DOMAIN=<the domain of the hub, e.g. fileglancer.int.janelia.org>
 
 FGC_USE_ACCESS_FLAGS=true
+FGC_CLUSTER__EXECUTOR=lsf
 FGC_SUPERVISOR_MODE=external
 FGC_SUPERVISOR_SOCKET=/run/fileglancer/supervisor.sock
 ```

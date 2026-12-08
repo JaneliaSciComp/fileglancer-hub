@@ -5,6 +5,9 @@ After=network.target
 [Service]
 Type=simple
 User=root
+# The group owns /run/fileglancer, so the web app's service account can reach
+# the sockets in it. Workers still switch to each user's own groups.
+Group=fileglancer
 WorkingDirectory=/opt/deploy/fileglancer-hub
 ExecStart=/usr/local/bin/pixi run supervisor
 Restart=on-failure
@@ -14,12 +17,11 @@ RuntimeDirectoryMode=0750
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 # Hardening. NoNewPrivileges must stay off (setuid). Verify the capability
 # set against real workers (LSF submission, NFS homes with root squash) before
-# tightening further. ProtectHome is deliberately not set: workers are
-# children in the same mount namespace and need user homes. PrivateTmp is
-# also unsafe for the same reason if workers rely on /tmp paths shared with
-# jobs.
-ProtectSystem=strict
-ReadWritePaths=/run/fileglancer /var/log/fileglancer
+# tightening further. Workers are children in the same mount namespace and
+# write to user homes and data shares, so ProtectSystem stops at "full" (/usr,
+# /boot and /etc read-only; "strict" would make everything read-only) and
+# ProtectHome and PrivateTmp are deliberately not set.
+ProtectSystem=full
 CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SETPCAP CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_KILL
 
 [Install]
